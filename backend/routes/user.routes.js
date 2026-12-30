@@ -2,7 +2,7 @@ const express = require("express");
 
 const router = express.Router();
 
-const { registerUser } = require("../controllers/user.controllers");
+const { registerUser , loginUser } = require("../controllers/user.controllers");
 const { body } = require("express-validator");
 
 router.post(
@@ -18,5 +18,14 @@ router.post(
   ],
   registerUser,
 );
+
+router.post(
+  "/login",
+  [ 
+    body("email").isEmail().withMessage("Invalid Email"),
+    body('password').isLength().withMessage({min:6}).withMessage("password is required")
+
+  ] , loginUser)
+
 
 module.exports = router;
