@@ -314,3 +314,364 @@ Example missing token response:
   "message": "No token provided"
 }
 ```
+
+# POST /api/captains/register
+
+## Description
+
+Registers a new captain account. The API validates the nested `fullName` and
+`vehicale` fields, hashes the password before saving, creates the captain in
+MongoDB, and returns a JWT token. The password is not included in the response.
+
+## Endpoint
+
+```text
+POST /api/captains/register
+```
+
+**Base URL:**
+
+```text
+http://localhost:3000
+```
+
+## Headers
+
+```text
+Content-Type: application/json
+Accept: application/json
+```
+
+## Request Body
+
+All fields below are required.
+
+| Field | Type | Required | Validation |
+| --- | --- | --- | --- |
+| `fullName.firstName` | string | Yes | Minimum 3 characters |
+| `fullName.lastName` | string | Yes | Minimum 2 characters |
+| `email` | string | Yes | Must be a valid email address |
+| `password` | string | Yes | Minimum 6 characters |
+| `vehicale.color` | string | Yes | Must not be empty |
+| `vehicale.plateNumber` | string | Yes | Must not be empty |
+| `vehicale.seats` | number | Yes | Must be an integer of at least 1 |
+
+## Example Request
+
+```json
+{
+  "fullName": {
+    "firstName": "Rahul",
+    "lastName": "Sharma"
+  },
+  "email": "captain@gmail.com",
+  "password": "123456",
+  "vehicale": {
+    "color": "Black",
+    "plateNumber": "UP14AB1234",
+    "seats": 4
+  }
+}
+```
+
+## Success Response
+
+**Status code:** `201 Created`
+
+```json
+{
+  "newCaptain": {
+    "_id": "<mongodb-captain-id>",
+    "fullName": {
+      "firstName": "Rahul",
+      "lastName": "Sharma"
+    },
+    "email": "captain@gmail.com",
+    "status": "inactive",
+    "vehicale": {
+      "color": "Black",
+      "plateNumber": "UP14AB1234",
+      "seats": 4
+    },
+    "__v": 0
+  },
+  "token": "<jwt-token>"
+}
+```
+
+The hashed password is not exposed in this response.
+
+## Error Responses
+
+| Status code | Meaning |
+| --- | --- |
+| `400 Bad Request` | One or more required fields are missing or fail validation |
+| `409 Conflict` | A captain with the submitted email already exists |
+| `500 Internal Server Error` | Captain creation or database processing failed |
+
+### Example Validation Error
+
+**Status code:** `400 Bad Request`
+
+```json
+{
+  "errors": [
+    {
+      "type": "field",
+      "value": "Rah",
+      "msg": "First name must be at least 3 characters long",
+      "path": "fullName.firstName",
+      "location": "body"
+    }
+  ]
+}
+```
+
+### Example Duplicate Email Error
+
+**Status code:** `409 Conflict`
+
+```json
+{
+  "message": "Captain with this email already exists"
+}
+```
+
+# POST /api/captains/login
+
+## Description
+
+Authenticates an existing captain using email and password. On success, the
+server sets a `token` cookie and returns the JWT in the JSON response.
+
+## Endpoint
+
+```text
+POST /api/captains/login
+```
+
+**Base URL:**
+
+```text
+http://localhost:3000
+```
+
+## Headers
+
+```text
+Content-Type: application/json
+Accept: application/json
+```
+
+## Request Body
+
+| Field | Type | Required | Validation |
+| --- | --- | --- | --- |
+| `email` | string | Yes | Must be a valid email address |
+| `password` | string | Yes | Minimum 6 characters |
+
+## Example Request
+
+```json
+{
+  "email": "captain@gmail.com",
+  "password": "123456"
+}
+```
+
+## Success Response
+
+**Status code:** `200 OK`
+
+The response also sets:
+
+```text
+Set-Cookie: token=<jwt-token>
+```
+
+```json
+{
+  "message": "Login successful",
+  "token": "<jwt-token>",
+  "captain": {
+    "_id": "<mongodb-captain-id>",
+    "fullName": {
+      "firstName": "Rahul",
+      "lastName": "Sharma"
+    },
+    "email": "captain@gmail.com",
+    "vehicale": {
+      "color": "Black",
+      "plateNumber": "UP14AB1234",
+      "seats": 4
+    },
+    "status": "inactive"
+  }
+}
+```
+
+The response never includes the captain password.
+
+## Error Responses
+
+| Status code | Meaning |
+| --- | --- |
+| `400 Bad Request` | The email or password fails validation |
+| `401 Unauthorized` | The email or password is incorrect |
+
+### Example Invalid Credentials
+
+**Status code:** `401 Unauthorized`
+
+```json
+{
+  "message": "Invalid email or password"
+}
+```
+
+# GET /api/captains/captainProfile
+
+## Description
+
+Returns the currently authenticated captain profile.
+
+## Endpoint
+
+```text
+GET /api/captains/captainProfile
+```
+
+**Base URL:**
+
+```text
+http://localhost:3000
+```
+
+## Authentication
+
+Send the JWT as a Bearer token:
+
+```text
+Authorization: Bearer <jwt-token>
+```
+
+The middleware also accepts the `token` cookie set during login.
+
+## Example Request
+
+```text
+GET /api/captains/captainProfile
+Authorization: Bearer <jwt-token>
+Accept: application/json
+```
+
+## Success Response
+
+**Status code:** `200 OK`
+
+```json
+{
+  "captain": {
+    "_id": "<mongodb-captain-id>",
+    "fullName": {
+      "firstName": "Rahul",
+      "lastName": "Sharma"
+    },
+    "email": "captain@gmail.com",
+    "status": "inactive",
+    "vehicale": {
+      "color": "Black",
+      "plateNumber": "UP14AB1234",
+      "seats": 4
+    },
+    "__v": 0
+  }
+}
+```
+
+The password is omitted because it is a hidden Mongoose field.
+
+## Error Responses
+
+| Status code | Meaning |
+| --- | --- |
+| `401 Unauthorized` | No token was provided, the token is invalid or expired, or the token was blacklisted |
+| `404 Not Found` | The authenticated captain no longer exists |
+
+### Example Missing Token
+
+**Status code:** `401 Unauthorized`
+
+```json
+{
+  "message": "no token provided"
+}
+```
+
+### Example Blacklisted Token
+
+**Status code:** `401 Unauthorized`
+
+```json
+{
+  "message": "token is blacklisted"
+}
+```
+
+# POST /api/captains/logout
+
+## Description
+
+Logs out the currently authenticated captain. The server clears the `token`
+cookie and adds the supplied JWT to the blacklist collection.
+
+## Endpoint
+
+```text
+POST /api/captains/logout
+```
+
+**Base URL:**
+
+```text
+http://localhost:3000
+```
+
+## Authentication
+
+Send the JWT as a Bearer token:
+
+```text
+Authorization: Bearer <jwt-token>
+```
+
+The middleware also accepts the `token` cookie set during login.
+
+## Example Request
+
+```text
+POST /api/captains/logout
+Authorization: Bearer <jwt-token>
+Accept: application/json
+```
+
+No JSON request body is required.
+
+## Success Response
+
+**Status code:** `200 OK`
+
+```json
+{
+  "message": "Logout successful"
+}
+```
+
+The server also expires the outgoing `token` cookie.
+
+## Error Responses
+
+| Status code | Meaning |
+| --- | --- |
+| `401 Unauthorized` | No token was provided, the token is invalid or expired, or the token was blacklisted |
+| `500 Internal Server Error` | The token could not be added to the blacklist |
