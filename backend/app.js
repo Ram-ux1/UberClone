@@ -6,6 +6,7 @@ const app = express();
 const cookieParser = require("cookie-parser");
 const connectDB = require("./db/db");
 const userRouter = require("./routes/user.routes")
+const captainRouter = require("./routes/captain.routes")
 
 
 app.use(express.json());
@@ -22,5 +23,14 @@ app.get("/", (req, res) => {
 
 app.use("/api/users", userRouter);
 
+app.use("/api/captains", captainRouter);
+
+app.use((error, req, res, next) => {
+  console.error(error);
+  const status = error.status || 500;
+  return res.status(status).json({
+    message: status === 500 ? "Internal server error" : error.message
+  });
+});
 
 module.exports = app;
