@@ -2,6 +2,8 @@ const { validationResult } = require("express-validator")
 const userModel = require("../models/user.models")
 const userService = require("../services/user.services")
 const jwt = require("jsonwebtoken")
+const blacklistTokenModel = require("../models/blacklistToken.models")
+
 
 
 
@@ -48,9 +50,14 @@ const loginUser = async(req,res,next)=>{
 
   const isMatch = await user.comparePassword(password)
 
+ 
+
    if(!isMatch){
     return res.status(401).json({message: "invalid email or password"})
   }
+
+  res.cookie("token", user.generateAuthToken())
+
 
   return res.status(200).json({
     message: "Login successful",
@@ -63,4 +70,23 @@ const loginUser = async(req,res,next)=>{
 });
 }
 
-module.exports = {registerUser ,loginUser }
+const userProfile = async(req,res,next)=>{
+  const user = req.user;  
+  res.status(200).json({user});
+}
+
+const logoutUser = async(req,res,next)=>{
+
+  const token = req.cookies?.token || req.headers.authorization?.split(" ")[1];
+
+  if (!token) {
+    return res.status(401).json({message: "No token provided"});
+  }
+
+  res.clearCookie("token");
+  await blacklistTokenModel.create({token});
+  return res.status(200).json({message: "logout successful"});
+}
+
+
+module.exports = {registerUser ,loginUser , userProfile , logoutUser  }
